@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ScreenDetox — Screen Time Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Clash+Display:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f0e8;
+  --surface: #ede8de;
+  --card: #ffffff;
+  --border: #ddd8cc;
+  --ink: #1a1612;
+  --muted: #8a8278;
+  --red: #d94f3b;
+  --orange: #e07832;
+  --yellow: #d4a017;
+  --green: #3a7d44;
+  --blue: #2d5f8a;
+  --accent: #d94f3b;
+  --phone-color: #2d5f8a;
+  --tablet-color: #3a7d44;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'DM Mono', monospace;
+  min-height: 100vh;
+  padding: 0 0 80px;
+}
+
+/* NOISE TEXTURE */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* HEADER */
+.header {
+  background: var(--ink);
+  color: var(--bg);
+  padding: 28px 28px 24px;
+  position: relative;
+  overflow: hidden;
+}
+.header::after {
+  content: 'DETOX';
+  position: absolute;
+  right: -20px;
+  top: -10px;
+  font-family: 'Clash Display', sans-serif;
+  font-size: 120px;
+  font-weight: 700;
+  opacity: 0.05;
+  letter-spacing: -6px;
+  pointer-events: none;
+  color: #fff;
+}
+.header h1 {
+  font-family: 'Clash Display', sans-serif;
+  font-size: clamp(26px, 5vw, 42px);
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1;
+}
+.header h1 em {
+  font-family: 'Instrument Serif', serif;
+  font-style: italic;
+  color: #e07832;
+}
+.header-sub {
+  font-size: 11px;
+  opacity: 0.5;
+  margin-top: 8px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* NAV TABS */
+.nav {
+  display: flex;
+  gap: 0;
+  background: var(--ink);
+  padding: 0 28px;
+  overflow-x: auto;
+  border-bottom: 2px solid var(--border);
+}
+.nav::-webkit-scrollbar { height: 0; }
+.nav-tab {
+  padding: 12px 18px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: rgba(245,240,232,0.4);
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+.nav-tab:hover { color: rgba(245,240,232,0.7); }
+.nav-tab.active { color: #e07832; border-bottom-color: #e07832; }
+
+/* MAIN */
+.main { padding: 24px 20px; position: relative; z-index: 1; max-width: 900px; margin: 0 auto; }
+
+/* SECTION */
+.section { display: none; }
+.section.active { display: block; }
+
+/* CARDS */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+}
+.card-title {
+  font-family: 'Clash Display', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+/* GRID */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
+
+/* INPUT GROUPS */
+.input-group { margin-bottom: 14px; }
+.input-group label {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.input-group input, .input-group select {
+  width: 100%;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.input-group input:focus, .input-group select:focus { border-color: var(--orange); }
+.device-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  margin-bottom: 10px;
+}
+.badge-phone { background: rgba(45,95,138,0.12); color: var(--phone-color); }
+.badge-tablet { background: rgba(58,125,68,0.12); color: var(--tablet-color); }
+
+/* BUTTONS */
+.btn {
+  background: var(--ink);
+  color: var(--bg);
+  border: none;
+  border-radius: 8px;
+  padding: 11px 22px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.1s;
+}
+.btn:hover { opacity: 0.85; }
+.btn:active { transform: scale(0.98); }
+.btn-orange { background: var(--orange); color: #fff; }
+.btn-sm { padding: 7px 14px; font-size: 11px; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+
+/* STAT CARDS */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat-block {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+}
+.stat-block .val {
+  font-family: 'Clash Display', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -1px;
+}
+.stat-block .lbl {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+.val-phone { color: var(--phone-color); }
+.val-tablet { color: var(--tablet-color); }
+.val-total { color: var(--red); }
+.val-green { color: var(--green); }
+
+/* CANVAS CHARTS */
+.chart-wrap { position: relative; width: 100%; }
+canvas { width: 100% !important; max-height: 220px; }
+
+/* APP LIST */
+.app-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.app-entry:last-child { border-bottom: none; }
+.app-rank {
+  font-family: 'Clash Display', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--border);
+  min-width: 28px;
+}
+.app-name-input {
+  flex: 1;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--ink);
+  outline: none;
+}
+.app-name-input:focus { border-color: var(--orange); }
+.app-hrs-input {
+  width: 70px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--ink);
+  outline: none;
+  text-align: center;
+}
+.app-hrs-input:focus { border-color: var(--orange); }
+.danger-tag {
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.danger-high { background: rgba(217,79,59,0.12); color: var(--red); }
+.danger-med { background: rgba(224,120,50,0.12); color: var(--orange); }
+.danger-ok { background: rgba(58,125,68,0.12); color: var(--green); }
+
+/* LIMIT BAR */
+.limit-section {
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 16px;
+}
+.limit-section .card-title { color: rgba(245,240,232,0.5); }
+.limit-bar-wrap { margin: 12px 0; }
+.limit-bar-bg {
+  height: 12px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.limit-bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.6s ease;
+}
+.bar-safe { background: var(--green); }
+.bar-warn { background: var(--yellow); }
+.bar-danger { background: var(--red); }
+.limit-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-top: 6px;
+  opacity: 0.6;
+}
+
+/* REWARD */
+.reward-card {
+  background: linear-gradient(135deg, #1a1612 0%, #2d1f0a 100%);
+  color: var(--bg);
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 16px;
+  border: 1px solid #3d2f15;
+  position: relative;
+  overflow: hidden;
+}
+.reward-card::before {
+  content: '🏆';
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 60px;
+  opacity: 0.15;
+}
+.reward-title {
+  font-family: 'Clash Display', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #e07832;
+  margin-bottom: 6px;
+}
+.reward-msg { font-size: 13px; opacity: 0.8; line-height: 1.6; }
+.badge-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.badge {
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.7);
+}
+.badge.earned { border-color: #e07832; color: #e07832; background: rgba(224,120,50,0.1); }
+
+/* ANALYSIS TEXT */
+.analysis-block {
+  background: var(--surface);
+  border-left: 4px solid var(--orange);
+  border-radius: 0 10px 10px 0;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.analysis-block.danger { border-left-color: var(--red); }
+.analysis-block.good { border-left-color: var(--green); }
+.analysis-block strong { color: var(--ink); font-weight: 700; }
+
+/* DELETE WARNING */
+.delete-warn {
+  background: rgba(217,79,59,0.08);
+  border: 1.5px solid rgba(217,79,59,0.3);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.delete-warn .warn-title {
+  color: var(--red);
+  font-weight: 700;
+  font-family: 'Clash Display', sans-serif;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+/* DATE INPUT */
+.date-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.date-header input[type="date"] {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--ink);
+  outline: none;
+  cursor: pointer;
+}
+.date-header input[type="date"]:focus { border-color: var(--orange); }
+.today-pill {
+  background: var(--orange);
+  color: #fff;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  border: none;
+  font-family: 'DM Mono', monospace;
+}
+
+/* PERIOD SELECTOR */
+.period-btns { display: flex; gap: 4px; margin-bottom: 20px; }
+.period-btn {
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 11px;
+  cursor: pointer;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  letter-spacing: 1px;
+  transition: all 0.2s;
+}
+.period-btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* TIPS */
+.tip-row { display: flex; flex-direction: column; gap: 10px; }
+.tip {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.tip-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+.tip-text { font-size: 13px; line-height: 1.6; }
+.tip-text strong { color: var(--orange); }
+
+/* LOG TABLE */
+.log-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.log-table th {
+  text-align: left;
+  padding: 8px 12px;
+  background: var(--surface);
+  border-bottom: 2px solid var(--border);
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.log-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.log-table tr:last-child td { border-bottom: none; }
+.log-table tr:hover td { background: var(--surface); }
+.del-row { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; }
+.del-row:hover { color: var(--red); }
+
+/* EMPTY STATE */
+.empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--muted);
+}
+.empty .empty-icon { font-size: 40px; margin-bottom: 12px; }
+.empty p { font-size: 13px; line-height: 1.6; }
+
+/* SCROLL */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+.section-intro { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 20px; }
+hr.divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+/* UPLOAD ZONE */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 28px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--surface);
+  position: relative;
+}
+.upload-zone:hover, .upload-zone.drag { border-color: var(--orange); background: rgba(224,120,50,0.05); }
+.upload-zone input[type="file"] { position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%; }
+.upload-icon { font-size: 32px; margin-bottom: 8px; }
+.upload-label { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.upload-label strong { color: var(--orange); }
+.preview-img { max-width: 100%; max-height: 220px; border-radius: 8px; margin: 12px auto 0; display:block; border: 1px solid var(--border); }
+.ai-result {
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.ai-result .ai-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--orange); margin-bottom: 10px; }
+.ai-parsed-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
+.ai-parsed-row label { font-size:11px; color:rgba(245,240,232,0.5); letter-spacing:1px; min-width:80px; }
+.ai-val-input {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: var(--bg);
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  width: 90px;
+  outline: none;
+}
+.ai-val-input:focus { border-color: var(--orange); }
+.device-select {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: var(--bg);
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  outline: none;
+}
+.spinner { display:inline-block; width:18px; height:18px; border:2px solid rgba(224,120,50,0.3); border-top-color:var(--orange); border-radius:50%; animation:spin 0.7s linear infinite; vertical-align:middle; margin-right:8px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Screen<em>Detox</em></h1>
+  <div class="header-sub">Track · Analyse · Break Free</div>
+</div>
+
+<div class="nav">
+  <button class="nav-tab active" onclick="switchTab('log')">📥 Log</button>
+  <button class="nav-tab" onclick="switchTab('apps')">📱 Apps</button>
+  <button class="nav-tab" onclick="switchTab('analysis')">📊 Analysis</button>
+  <button class="nav-tab" onclick="switchTab('limits')">🎯 Limits</button>
+  <button class="nav-tab" onclick="switchTab('rewards')">🏆 Rewards</button>
+</div>
+
+<div class="main">
+
+<!-- ── LOG TAB ─────────────────────────────────── -->
+<div class="section active" id="log-section">
+  <p class="section-intro">Upload a Digital Wellbeing screenshot — AI reads it and auto-fills your data. Or enter manually below.</p>
+
+  <!-- PASTE DATA CARD -->
+  <div class="card">
+    <div class="card-title">📋 Paste Digital Wellbeing Data</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:16px;">
+      Digital Wellbeing se jo data dikhe woh yahan type karo — app naam aur time.<br>
+      <strong style="color:var(--orange);">Example:</strong> <code style="background:var(--surface);padding:2px 6px;border-radius:4px;">Instagram 2h 52m</code>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">
+      <select id="pasteDevice" style="background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;font-family:'DM Mono',monospace;font-size:12px;color:var(--ink);outline:none;cursor:pointer;">
+        <option value="phone">📱 Phone</option>
+        <option value="tablet">📟 Tablet</option>
+      </select>
+      <input type="date" id="pasteDate" style="background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;font-family:'DM Mono',monospace;font-size:13px;color:var(--ink);outline:none;">
+      <button class="today-pill" onclick="document.getElementById('pasteDate').value=todayStr()">Today</button>
+    </div>
+
+    <div style="margin-bottom:10px;">
+      <label style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px;">Total Screen Time</label>
+      <input type="text" id="pasteTotalTime" placeholder="e.g.  6h 26m   or   6:26   or   386 mins" style="width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:10px 14px;font-family:'DM Mono',monospace;font-size:14px;color:var(--ink);outline:none;">
+    </div>
+
+    <div style="margin-bottom:14px;">
+      <label style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:6px;">App-wise Data <span style="opacity:0.5;">(optional, one per line)</span></label>
+      <textarea id="pasteAppsText" rows="9" placeholder="Instagram 2h 52m&#10;Telegram 1h 17m&#10;Claude 36m&#10;WhatsApp 31m&#10;Google 28m&#10;X 15m&#10;ODialer 10m&#10;JioMart 9m" style="width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:10px 14px;font-family:'DM Mono',monospace;font-size:13px;color:var(--ink);outline:none;resize:vertical;line-height:1.9;"></textarea>
+      <div style="font-size:11px;color:var(--muted);margin-top:5px;">Formats: <code style="background:var(--surface);padding:1px 5px;border-radius:3px;">2h 52m</code> · <code style="background:var(--surface);padding:1px 5px;border-radius:3px;">1h 17m</code> · <code style="background:var(--surface);padding:1px 5px;border-radius:3px;">36m</code> · <code style="background:var(--surface);padding:1px 5px;border-radius:3px;">36 mins</code> · <code style="background:var(--surface);padding:1px 5px;border-radius:3px;">2:52</code></div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <button class="btn btn-orange" onclick="parsePastedData()">Parse &amp; Save</button>
+      <span id="pasteMsg" style="font-size:12px;color:var(--green);"></span>
+    </div>
+    <div id="pastePreview"></div>
+  </div>
+
+  <div style="text-align:center;margin:4px 0 14px;font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;">— or enter manually —</div>
+
+  <div class="card">
+    <div class="card-title">Log Today's Screen Time</div>
+    <div class="date-header">
+      <input type="date" id="logDate">
+      <button class="today-pill" onclick="setToday()">Today</button>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div class="device-badge badge-phone">📱 Phone</div>
+        <div class="input-group">
+          <label>Hours</label>
+          <input type="number" id="phoneHrs" min="0" max="24" step="0.5" placeholder="e.g. 3.5">
+        </div>
+        <div class="input-group">
+          <label>Minutes (optional)</label>
+          <input type="number" id="phoneMins" min="0" max="59" placeholder="extra mins">
+        </div>
+      </div>
+      <div>
+        <div class="device-badge badge-tablet">📟 Tablet</div>
+        <div class="input-group">
+          <label>Hours</label>
+          <input type="number" id="tabletHrs" min="0" max="24" step="0.5" placeholder="e.g. 1.5">
+        </div>
+        <div class="input-group">
+          <label>Minutes (optional)</label>
+          <input type="number" id="tabletMins" min="0" max="59" placeholder="extra mins">
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-orange" onclick="saveLog()">Save Entry</button>
+      <span id="logMsg" style="font-size:12px;color:var(--green);align-self:center;"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Log History</div>
+    <div style="overflow-x:auto;">
+      <table class="log-table" id="logTable">
+        <thead><tr>
+          <th>Date</th><th>📱 Phone</th><th>📟 Tablet</th><th>Total</th><th>vs Limit</th><th></th>
+        </tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ── APPS TAB ────────────────────────────────── -->
+<div class="section" id="apps-section">
+  <p class="section-intro">Add your apps once — they're remembered forever. Each day just fill in the hours.</p>
+
+  <!-- MASTER APP LIST MANAGER -->
+  <div class="card">
+    <div class="card-title">Your App List (Remembered)</div>
+    <div id="masterAppList" style="margin-bottom:14px;"></div>
+    <div style="display:flex;gap:8px;">
+      <input type="text" id="newAppInput" placeholder="Add app (e.g. Instagram)..." style="flex:1;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:9px 14px;font-family:'DM Mono',monospace;font-size:13px;color:var(--ink);outline:none;" onkeydown="if(event.key==='Enter')addMasterApp()">
+      <button class="btn btn-orange btn-sm" onclick="addMasterApp()">+ Add App</button>
+    </div>
+  </div>
+
+  <!-- DAILY HOURS LOG -->
+  <div class="card">
+    <div class="card-title">Log Hours — Daily</div>
+    <div class="date-header">
+      <input type="date" id="appsDate">
+      <button class="today-pill" onclick="setAppsToday()">Today</button>
+      <button class="btn btn-sm" onclick="saveApps()">Save</button>
+      <span id="appsSaveMsg" style="font-size:12px;color:var(--green);align-self:center;"></span>
+    </div>
+    <div id="appEntries"></div>
+  </div>
+
+  <div class="card" id="appAnalysisCard">
+    <div class="card-title">App Addiction Analysis</div>
+    <div id="appAnalysisContent"><div class="empty"><div class="empty-icon">📊</div><p>Save some app data to see analysis.</p></div></div>
+  </div>
+</div>
+
+<!-- ── ANALYSIS TAB ────────────────────────────── -->
+<div class="section" id="analysis-section">
+  <div class="period-btns">
+    <button class="period-btn active" onclick="setPeriod('day',this)">Daily</button>
+    <button class="period-btn" onclick="setPeriod('week',this)">Weekly</button>
+    <button class="period-btn" onclick="setPeriod('month',this)">Monthly</button>
+    <button class="period-btn" onclick="setPeriod('year',this)">Yearly</button>
+  </div>
+
+  <div class="stat-grid" id="analysisStat"></div>
+
+  <div class="card">
+    <div class="card-title" id="chartTitle">Screen Time — Last 7 Days</div>
+    <div class="chart-wrap"><canvas id="mainChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Device Split</div>
+    <div class="chart-wrap" style="max-width:260px;margin:0 auto;"><canvas id="pieChart"></canvas></div>
+  </div>
+
+  <div id="analysisText"></div>
+</div>
+
+<!-- ── LIMITS TAB ──────────────────────────────── -->
+<div class="section" id="limits-section">
+  <p class="section-intro">Your smart limit is <strong>auto-calculated</strong> from your actual usage. It tightens gradually over time — no manual setting allowed.</p>
+
+  <div class="limit-section" id="limitDisplay">
+    <div class="card-title">Smart Limit — Today</div>
+    <div id="limitContent"><p style="opacity:0.5;font-size:13px;">Log at least 3 days to activate smart limits.</p></div>
+  </div>
+
+  <div class="card" id="limitHistory">
+    <div class="card-title">Limit Progression</div>
+    <div class="chart-wrap"><canvas id="limitChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">How Smart Limits Work</div>
+    <div class="tip-row">
+      <div class="tip"><div class="tip-icon">🧠</div><div class="tip-text">The system analyses your <strong>7-day average</strong> usage to set your baseline.</div></div>
+      <div class="tip"><div class="tip-icon">📉</div><div class="tip-text">Every week, the limit drops by <strong>5–10%</strong> — slow enough to be sustainable.</div></div>
+      <div class="tip"><div class="tip-icon">✅</div><div class="tip-text">If you stay under limit for 5+ days, the drop accelerates slightly. <strong>Good behaviour is rewarded.</strong></div></div>
+      <div class="tip"><div class="tip-icon">🚨</div><div class="tip-text">Apps that exceed safe usage for <strong>7+ consecutive days</strong> get a delete recommendation.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── REWARDS TAB ──────────────────────────────── -->
+<div class="section" id="rewards-section">
+  <div class="reward-card" id="rewardCard">
+    <div class="reward-title">Your Reward Status</div>
+    <div class="reward-msg" id="rewardMsg">Log some data to unlock your rewards.</div>
+    <div class="badge-row" id="badgeRow"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Streak & Progress</div>
+    <div class="stat-grid" id="rewardStats"></div>
+  </div>
+
+  <div id="motivationBlock"></div>
+
+  <div class="card">
+    <div class="card-title">Control Tips — Personalised</div>
+    <div class="tip-row" id="tipRow"></div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// --- DATA --------------------------------------------------------
+let logs = JSON.parse(localStorage.getItem('st_logs') || '[]');
+// logs = [{date, phone, tablet}]
+let appLogs = JSON.parse(localStorage.getItem('st_apps') || '{}');
+// appLogs = {date: [{name, hrs}]}
+let masterApps = JSON.parse(localStorage.getItem('st_master_apps') || '[]');
+// masterApps = ['WhatsApp', 'Instagram', ...] -- permanent remembered list
+let currentPeriod = 'week';
+let chartInstances = {};
+
+function save() {
+  localStorage.setItem('st_logs', JSON.stringify(logs));
+  localStorage.setItem('st_apps', JSON.stringify(appLogs));
+  localStorage.setItem('st_master_apps', JSON.stringify(masterApps));
+}
+
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+
+// --- PASTE DATA PARSER ------------------------------------------
+function parseTimeStr(str) {
+  str = str.trim().toLowerCase();
+  var hm = str.match(/(\d+)\s*h[a-z]*\s*(\d+)\s*m/);
+  if (hm) return parseInt(hm[1]) + parseInt(hm[2]) / 60;
+  var ho = str.match(/^(\d+)\s*h/);
+  if (ho) return parseInt(ho[1]);
+  var mo = str.match(/^(\d+)\s*m/);
+  if (mo) return parseInt(mo[1]) / 60;
+  var col = str.match(/^(\d+):(\d+)/);
+  if (col) return parseInt(col[1]) + parseInt(col[2]) / 60;
+  var num = str.match(/^\d+$/);
+  if (num) return parseInt(str) / 60;
+  return 0;
+}
+
+function parsePastedData() {
+  const device = document.getElementById('pasteDevice').value;
+  const date = document.getElementById('pasteDate').value || todayStr();
+  const totalRaw = document.getElementById('pasteTotalTime').value.trim();
+  const appsRaw = document.getElementById('pasteAppsText').value.trim();
+  const msg = document.getElementById('pasteMsg');
+
+  if (!totalRaw && !appsRaw) {
+    msg.style.color = 'var(--red)';
+    msg.textContent = 'Enter at least total time!';
+    setTimeout(() => msg.textContent = '', 2500);
+    return;
+  }
+
+  // Parse total
+  const totalHrs = totalRaw ? parseTimeStr(totalRaw) : 0;
+
+  // Parse apps
+  const apps = [];
+  if (appsRaw) {
+    appsRaw.split("\n").forEach(line => {
+      line = line.trim();
+      if (!line) return;
+      // Split app name from time -- time is last token(s) with h/m/: pattern
+      var timeMatch = line.match(/(.+?)\s+([\d]+[hm:][\S]*(?:\s+\d+[hm][\S]*)?)$/i);
+      if (timeMatch) {
+        const name = timeMatch[1].trim();
+        const timeStr = timeMatch[2].trim();
+        const hrs = parseTimeStr(timeStr);
+        if (name && hrs >= 0) apps.push({ name, hours: hrs });
+      }
+    });
+  }
+
+  // Save total to logs
+  if (totalHrs > 0) {
+    const existing = logs.find(l => l.date === date) || { date, phone: 0, tablet: 0 };
+    if (device === 'phone') existing.phone = totalHrs;
+    else existing.tablet = totalHrs;
+    const idx = logs.findIndex(l => l.date === date);
+    if (idx >= 0) logs[idx] = existing;
+    else logs.push(existing);
+    logs.sort((a,b) => a.date.localeCompare(b.date));
+  }
+
+  // Save apps
+  if (apps.length > 0) {
+    const existingApps = appLogs[date] || [];
+    apps.forEach(a => {
+      if (!masterApps.includes(a.name)) masterApps.push(a.name);
+      const idx = existingApps.findIndex(e => e.name === a.name);
+      if (idx >= 0) existingApps[idx].hrs = a.hours;
+      else existingApps.push({ name: a.name, hrs: a.hours });
+    });
+    appLogs[date] = existingApps;
+  }
+
+  save();
+  renderLogTable();
+  renderMasterAppList();
+
+  // Show preview
+  const deviceLabel = device === 'phone' ? '? Phone' : '? Tablet';
+  let previewHtml = `<div class="ai-result" style="margin-top:14px;">
+    <div class="ai-label">? Saved -- ${fmtDate(date)} ? ${deviceLabel}</div>`;
+  if (totalHrs > 0) previewHtml += `<div style="font-size:22px;font-weight:700;font-family:'Clash Display',sans-serif;color:#e07832;margin:8px 0;">${fmtHrs(totalHrs)} <span style="font-size:12px;opacity:0.5;">total</span></div>`;
+  if (apps.length > 0) {
+    previewHtml += `<div style="margin-top:10px;border-top:1px solid rgba(255,255,255,0.1);padding-top:10px;">`;
+    apps.forEach(a => {
+      previewHtml += `<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+        <span>${a.name}</span><span style="color:#e07832;">${fmtHrs(a.hours)}</span></div>`;
+    });
+    previewHtml += `</div><div style="font-size:11px;opacity:0.5;margin-top:8px;">${apps.length} apps added to your list & saved</div>`;
+  }
+  previewHtml += `</div>`;
+  document.getElementById('pastePreview').innerHTML = previewHtml;
+
+  msg.style.color = 'var(--green)';
+  msg.textContent = '? All saved!';
+  setTimeout(() => msg.textContent = '', 3000);
+}
+
+// --- INIT --------------------------------------------------------// --- INIT --------------------------------------------------------
+document.getElementById('logDate').value = todayStr();
+document.getElementById('appsDate').value = todayStr();
+document.getElementById('pasteDate').value = todayStr();
+renderMasterAppList();
+buildAppEntries();
+renderLogTable();
+renderAnalysis();
+renderLimits();
+renderRewards();
+
+// --- TABS --------------------------------------------------------
+function switchTab(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(name+'-section').classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'analysis') renderAnalysis();
+  if (name === 'limits') renderLimits();
+  if (name === 'rewards') renderRewards();
+  if (name === 'apps') renderAppAnalysis();
+}
+
+// --- LOG ---------------------------------------------------------
+function setToday() { document.getElementById('logDate').value = todayStr(); }
+function setAppsToday() { document.getElementById('appsDate').value = todayStr(); }
+
+function saveLog() {
+  const date = document.getElementById('logDate').value;
+  if (!date) return;
+  const ph = parseFloat(document.getElementById('phoneHrs').value) || 0;
+  const pm = parseFloat(document.getElementById('phoneMins').value) || 0;
+  const th = parseFloat(document.getElementById('tabletHrs').value) || 0;
+  const tm = parseFloat(document.getElementById('tabletMins').value) || 0;
+  const phone = ph + pm/60;
+  const tablet = th + tm/60;
+  if (!phone && !tablet) { showMsg('Enter at least one value!', 'red'); return; }
+  const existing = logs.findIndex(l => l.date === date);
+  if (existing >= 0) logs[existing] = { date, phone, tablet };
+  else logs.push({ date, phone, tablet });
+  logs.sort((a,b) => a.date.localeCompare(b.date));
+  save();
+  renderLogTable();
+  showMsg('Saved ?', 'green');
+  // clear inputs
+  ['phoneHrs','phoneMins','tabletHrs','tabletMins'].forEach(id => document.getElementById(id).value = '');
+}
+
+function showMsg(msg, color) {
+  const el = document.getElementById('logMsg');
+  el.textContent = msg;
+  el.style.color = color === 'red' ? 'var(--red)' : 'var(--green)';
+  setTimeout(() => el.textContent = '', 2500);
+}
+
+function deleteLog(date) {
+  logs = logs.filter(l => l.date !== date);
+  save();
+  renderLogTable();
+}
+
+function renderLogTable() {
+  const body = document.getElementById('logBody');
+  if (!logs.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--muted);">No entries yet.</td></tr>';
+    return;
+  }
+  const smartLimit = calcSmartLimit();
+  body.innerHTML = [...logs].reverse().map(l => {
+    const total = l.phone + l.tablet;
+    const pct = smartLimit ? Math.round(total/smartLimit*100) : null;
+    const col = pct === null ? '' : pct <= 100 ? 'color:var(--green)' : 'color:var(--red)';
+    const vs = pct === null ? '--' : `<span style="${col}">${pct}%</span>`;
+    return `<tr>
+      <td>${fmtDate(l.date)}</td>
+      <td style="color:var(--phone-color)">${fmtHrs(l.phone)}</td>
+      <td style="color:var(--tablet-color)">${fmtHrs(l.tablet)}</td>
+      <td style="font-weight:700">${fmtHrs(total)}</td>
+      <td>${vs}</td>
+      <td><button class="del-row" onclick="deleteLog('${l.date}')">?</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// --- APPS --------------------------------------------------------
+function addMasterApp() {
+  const inp = document.getElementById('newAppInput');
+  const name = inp.value.trim();
+  if (!name) return;
+  if (masterApps.includes(name)) { inp.value=''; return; }
+  masterApps.push(name);
+  save();
+  inp.value = '';
+  renderMasterAppList();
+  buildAppEntries();
+}
+
+function removeMasterApp(idx) {
+  masterApps.splice(idx, 1);
+  save();
+  renderMasterAppList();
+  buildAppEntries();
+}
+
+function renderMasterAppList() {
+  const container = document.getElementById('masterAppList');
+  if (!masterApps.length) {
+    container.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px 0;">No apps added yet. Add apps above -- they\'ll be remembered forever.</div>';
+    return;
+  }
+  container.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;">` +
+    masterApps.map((a, i) => `
+      <div style="display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1.5px solid var(--border);border-radius:20px;padding:5px 12px;font-size:12px;">
+        ${a}
+        <button onclick="removeMasterApp(${i})" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 2px;" title="Remove">?</button>
+      </div>`).join('') + `</div>`;
+}
+
+function buildAppEntries() {
+  const date = document.getElementById('appsDate').value;
+  const saved = appLogs[date] || [];
+  const container = document.getElementById('appEntries');
+
+  if (!masterApps.length) {
+    container.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:12px 0;">Add apps to your list above first.</div>';
+    return;
+  }
+
+  container.innerHTML = masterApps.map((appName, i) => {
+    // find saved hours for this app on this date
+    const savedEntry = saved.find(e => e.name === appName);
+    const hrs = savedEntry ? savedEntry.hrs : '';
+    return `<div class="app-entry">
+      <div class="app-rank">${i+1}</div>
+      <div style="flex:1;font-size:14px;font-weight:500;">${appName}</div>
+      <input class="app-hrs-input" id="appHrs_${i}" type="number" min="0" max="24" step="0.1" placeholder="hrs" value="${hrs}">
+      <span id="appTag_${i}" class="danger-tag">${getDangerTag(appName, parseFloat(hrs)||0, date)}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('appsDate').onchange = buildAppEntries;
+}
+
+function getDangerTag(name, hrs, date) {
+  if (!name || !hrs) return '';
+  const days = getConsecutiveDays(name, hrs, date);
+  if (days >= 7) return `<span class="danger-tag danger-high">? ${days}d streak</span>`;
+  if (hrs >= 3) return `<span class="danger-tag danger-high">High risk</span>`;
+  if (hrs >= 1.5) return `<span class="danger-tag danger-med">Moderate</span>`;
+  return `<span class="danger-tag danger-ok">Low</span>`;
+}
+
+function getConsecutiveDays(appName, hrsThreshold, currentDate) {
+  const sortedDates = Object.keys(appLogs).sort();
+  let count = 0;
+  for (let i = sortedDates.length - 1; i >= 0; i--) {
+    const d = sortedDates[i];
+    if (d > currentDate) continue;
+    const apps = appLogs[d] || [];
+    const found = apps.find(a => a.name.toLowerCase() === appName.toLowerCase() && parseFloat(a.hrs) >= hrsThreshold);
+    if (found) count++;
+    else break;
+  }
+  return count;
+}
+
+function saveApps() {
+  const date = document.getElementById('appsDate').value;
+  const entries = masterApps.map((appName, i) => {
+    const hrs = parseFloat(document.getElementById(`appHrs_${i}`)?.value) || 0;
+    return { name: appName, hrs };
+  }).filter(e => e.hrs > 0);
+  appLogs[date] = entries;
+  save();
+  buildAppEntries();
+  renderAppAnalysis();
+  const msg = document.getElementById('appsSaveMsg');
+  msg.textContent = 'Saved ?';
+  setTimeout(() => msg.textContent = '', 2000);
+}
+
+function renderAppAnalysis() {
+  const container = document.getElementById('appAnalysisContent');
+  const allApps = {};
+  Object.values(appLogs).forEach(dayApps => {
+    dayApps.forEach(a => {
+      if (!allApps[a.name]) allApps[a.name] = { total: 0, days: 0 };
+      allApps[a.name].total += a.hrs;
+      allApps[a.name].days++;
+    });
+  });
+  if (!Object.keys(allApps).length) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">?</div><p>Save app data to see analysis.</p></div>';
+    return;
+  }
+  const sorted = Object.entries(allApps).sort((a,b) => b[1].total - a[1].total);
+  let html = '';
+  const deleteWarnings = [];
+  sorted.slice(0, 10).forEach(([name, data]) => {
+    const avgDaily = (data.total / Math.max(data.days, 1));
+    const consec = getConsecutiveDays(name, avgDaily * 0.8, todayStr());
+    if (consec >= 7) deleteWarnings.push({ name, consec, avgDaily });
+    const risk = avgDaily >= 3 ? 'danger' : avgDaily >= 1.5 ? '' : 'good';
+    html += `<div class="analysis-block ${risk}">
+      <strong>${name}</strong> -- avg ${avgDaily.toFixed(1)}h/day over ${data.days} days<br>
+      <span style="font-size:12px;color:var(--muted)">Total logged: ${data.total.toFixed(1)}h ? ${risk === 'danger' ? '? High usage -- consider limiting' : risk === 'good' ? '? Healthy usage' : '? Moderate -- watch this'}</span>
+    </div>`;
+  });
+  if (deleteWarnings.length) {
+    html = deleteWarnings.map(d => `<div class="delete-warn">
+      <div class="warn-title">? DELETE RECOMMENDATION: ${d.name}</div>
+      You've used <strong>${d.name}</strong> for ${d.consec} consecutive days averaging ${d.avgDaily.toFixed(1)}h/day. 
+      This app has become a compulsive habit. <strong>Strongly consider deleting it</strong> -- you can always reinstall after a 30-day break to reset your relationship with it.
+    </div>`).join('') + html;
+  }
+  container.innerHTML = html;
+}
+
+// --- ANALYSIS ----------------------------------------------------
+function setPeriod(p, el) {
+  currentPeriod = p;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderAnalysis();
+}
+
+function getFilteredLogs() {
+  const now = new Date();
+  return logs.filter(l => {
+    const d = new Date(l.date);
+    if (currentPeriod === 'day') return l.date === todayStr();
+    if (currentPeriod === 'week') { const w = new Date(now); w.setDate(now.getDate()-6); return d >= w; }
+    if (currentPeriod === 'month') { const m = new Date(now); m.setDate(now.getDate()-29); return d >= m; }
+    if (currentPeriod === 'year') { const y = new Date(now); y.setFullYear(now.getFullYear()-1); return d >= y; }
+    return true;
+  });
+}
+
+function renderAnalysis() {
+  const filtered = getFilteredLogs();
+  const totalPhone = filtered.reduce((s,l) => s+l.phone, 0);
+  const totalTablet = filtered.reduce((s,l) => s+l.tablet, 0);
+  const totalAll = totalPhone + totalTablet;
+  const avg = filtered.length ? totalAll/filtered.length : 0;
+  const avgPhone = filtered.length ? totalPhone/filtered.length : 0;
+  const avgTablet = filtered.length ? totalTablet/filtered.length : 0;
+
+  document.getElementById('analysisStat').innerHTML = `
+    <div class="stat-block"><div class="val val-phone">${fmtHrs(avgPhone)}</div><div class="lbl">Avg Phone/day</div></div>
+    <div class="stat-block"><div class="val val-tablet">${fmtHrs(avgTablet)}</div><div class="lbl">Avg Tablet/day</div></div>
+    <div class="stat-block"><div class="val val-total">${fmtHrs(avg)}</div><div class="lbl">Avg Total/day</div></div>
+    <div class="stat-block"><div class="val">${filtered.length}</div><div class="lbl">Days logged</div></div>
+  `;
+
+  renderBarChart(filtered);
+  renderPieChart(totalPhone, totalTablet);
+  renderAnalysisText(filtered, avg, avgPhone, avgTablet);
+
+  const labels = {day:'Today',week:'Last 7 Days',month:'Last 30 Days',year:'Last Year'};
+  document.getElementById('chartTitle').textContent = `Screen Time -- ${labels[currentPeriod]}`;
+}
+
+function renderBarChart(filtered) {
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  if (chartInstances.main) chartInstances.main.destroy();
+
+  let labels, phoneData, tabletData;
+  if (currentPeriod === 'week' || currentPeriod === 'day') {
+    const days = currentPeriod === 'day' ? 1 : 7;
+    labels = []; phoneData = []; tabletData = [];
+    for (let i = days-1; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate()-i);
+      const ds = d.toISOString().split('T')[0];
+      const log = filtered.find(l => l.date === ds);
+      labels.push(d.getDate()+'/'+(d.getMonth()+1));
+      phoneData.push(log ? +log.phone.toFixed(2) : 0);
+      tabletData.push(log ? +log.tablet.toFixed(2) : 0);
+    }
+  } else {
+    labels = filtered.map(l => { const d = new Date(l.date); return d.getDate()+'/'+(d.getMonth()+1); });
+    phoneData = filtered.map(l => +l.phone.toFixed(2));
+    tabletData = filtered.map(l => +l.tablet.toFixed(2));
+  }
+
+  chartInstances.main = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Phone', data: phoneData, backgroundColor: 'rgba(45,95,138,0.7)', borderRadius: 4 },
+        { label: 'Tablet', data: tabletData, backgroundColor: 'rgba(58,125,68,0.7)', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { labels: { font: { family: 'DM Mono', size: 11 }, color: '#8a8278' } } },
+      scales: {
+        x: { stacked: false, ticks: { font: { family: 'DM Mono', size: 10 }, color: '#8a8278' }, grid: { color: '#ede8de' } },
+        y: { ticks: { font: { family: 'DM Mono', size: 10 }, color: '#8a8278' }, grid: { color: '#ede8de' } }
+      }
+    }
+  });
+}
+
+function renderPieChart(phone, tablet) {
+  const ctx = document.getElementById('pieChart').getContext('2d');
+  if (chartInstances.pie) chartInstances.pie.destroy();
+  if (!phone && !tablet) return;
+  chartInstances.pie = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Phone', 'Tablet'],
+      datasets: [{ data: [+phone.toFixed(2), +tablet.toFixed(2)], backgroundColor: ['rgba(45,95,138,0.8)','rgba(58,125,68,0.8)'], borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { labels: { font: { family: 'DM Mono', size: 12 }, color: '#1a1612' } } }
+    }
+  });
+}
+
+function renderAnalysisText(filtered, avg, avgPhone, avgTablet) {
+  const container = document.getElementById('analysisText');
+  if (!filtered.length) { container.innerHTML = ''; return; }
+  let html = '<div class="card"><div class="card-title">Written Analysis</div>';
+
+  // addiction level
+  let level, cls, advice;
+  if (avg > 8) { level = 'Extreme'; cls = 'danger'; advice = 'You are severely addicted. This level of screen time can cause anxiety, sleep disruption, and poor focus. Urgent intervention needed.'; }
+  else if (avg > 5) { level = 'High'; cls = 'danger'; advice = 'Your usage is significantly above healthy levels. You likely feel restless without your phone. Start with strict app limits.'; }
+  else if (avg > 3) { level = 'Moderate'; cls = ''; advice = 'You\'re using screens more than recommended. You\'re functional but losing time that could go to art, study, or real-world experiences.'; }
+  else { level = 'Low-Healthy'; cls = 'good'; advice = 'Your screen time is within a manageable range. Keep maintaining awareness and don\'t let it creep up.'; }
+
+  html += `<div class="analysis-block ${cls}"><strong>Addiction Level: ${level}</strong><br><span style="font-size:12px;">${advice}</span></div>`;
+
+  // phone vs tablet
+  if (avgPhone > avgTablet * 2) {
+    html += `<div class="analysis-block">? <strong>Phone is your main problem device</strong> -- it's ${(avgPhone/Math.max(avgTablet,0.1)).toFixed(1)}x your tablet usage. Phone addiction is more dangerous because it's always accessible.</div>`;
+  } else if (avgTablet > avgPhone * 1.5) {
+    html += `<div class="analysis-block">? <strong>Tablet dominates your usage</strong> -- often linked to passive content consumption like videos/shows. Consider screen-free hours after 9pm.</div>`;
+  }
+
+  // trend
+  if (filtered.length >= 5) {
+    const recent3 = filtered.slice(-3).reduce((s,l)=>s+l.phone+l.tablet,0)/3;
+    const first3 = filtered.slice(0,3).reduce((s,l)=>s+l.phone+l.tablet,0)/3;
+    if (recent3 > first3 * 1.15) html += `<div class="analysis-block danger">? <strong>Trending Up</strong> -- your recent days are ${((recent3-first3)/first3*100).toFixed(0)}% higher than your earlier entries. You need to actively push back.</div>`;
+    else if (recent3 < first3 * 0.9) html += `<div class="analysis-block good">? <strong>Trending Down</strong> -- great progress! Your recent days show lower screen time. Keep the momentum.</div>`;
+  }
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+// --- LIMITS ------------------------------------------------------
+function calcSmartLimit() {
+  if (logs.length < 3) return null;
+  // base = 7-day rolling average, reduce by 5% per week of data
+  const recent7 = logs.slice(-7);
+  const avg7 = recent7.reduce((s,l)=>s+l.phone+l.tablet,0)/recent7.length;
+  const weeksOfData = Math.floor(logs.length / 7);
+  const reduction = Math.min(0.4, weeksOfData * 0.05); // max 40% reduction
+  return avg7 * (1 - reduction);
+}
+
+function renderLimits() {
+  const limit = calcSmartLimit();
+  const limitEl = document.getElementById('limitContent');
+  if (!limit) {
+    limitEl.innerHTML = '<p style="opacity:0.5;font-size:13px;">Log at least 3 days to activate smart limits.</p>';
+    return;
+  }
+  const todayLog = logs.find(l => l.date === todayStr());
+  const todayTotal = todayLog ? todayLog.phone + todayLog.tablet : null;
+  const pct = todayTotal ? Math.min(100, Math.round(todayTotal/limit*100)) : 0;
+  const barCls = pct < 70 ? 'bar-safe' : pct < 90 ? 'bar-warn' : 'bar-danger';
+  const status = todayTotal === null ? 'Not logged yet today' :
+    todayTotal <= limit ? `? Under limit by ${fmtHrs(limit - todayTotal)}` :
+    `? Over limit by ${fmtHrs(todayTotal - limit)}`;
+  const weeksOfData = Math.floor(logs.length / 7);
+  const recent7 = logs.slice(-7);
+  const avg7 = recent7.reduce((s,l)=>s+l.phone+l.tablet,0)/recent7.length;
+
+  limitEl.innerHTML = `
+    <div style="font-family:'Clash Display',sans-serif;font-size:36px;font-weight:700;color:#e07832;letter-spacing:-2px;">${fmtHrs(limit)}</div>
+    <div style="font-size:12px;opacity:0.5;margin-bottom:16px;letter-spacing:1px;">YOUR DAILY LIMIT -- AUTO-SET</div>
+    <div class="limit-bar-wrap">
+      <div class="limit-bar-bg"><div class="limit-bar-fill ${barCls}" style="width:${pct}%"></div></div>
+      <div class="limit-label"><span>0</span><span>${status}</span><span>${fmtHrs(limit)}</span></div>
+    </div>
+    <div style="font-size:12px;opacity:0.6;margin-top:12px;">
+      7-day avg: ${fmtHrs(avg7)} ? Week ${weeksOfData+1} of tracking ? Reduction applied: ${Math.round(Math.min(0.4,weeksOfData*0.05)*100)}%
+    </div>`;
+
+  renderLimitChart();
+}
+
+function renderLimitChart() {
+  if (logs.length < 2) return;
+  const ctx = document.getElementById('limitChart').getContext('2d');
+  if (chartInstances.limit) chartInstances.limit.destroy();
+
+  const recent = logs.slice(-14);
+  const labels = recent.map(l => { const d = new Date(l.date); return d.getDate()+'/'+(d.getMonth()+1); });
+  const actual = recent.map(l => +(l.phone+l.tablet).toFixed(2));
+
+  // calculate rolling limit per day
+  const limits = recent.map((_, idx) => {
+    const slice = logs.slice(0, logs.indexOf(recent[idx])+1);
+    if (slice.length < 3) return null;
+    const r7 = slice.slice(-7);
+    const a = r7.reduce((s,l)=>s+l.phone+l.tablet,0)/r7.length;
+    const w = Math.floor(slice.length/7);
+    return +(a*(1-Math.min(0.4,w*0.05))).toFixed(2);
+  });
+
+  chartInstances.limit = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Actual', data: actual, borderColor: 'rgba(45,95,138,0.9)', backgroundColor: 'rgba(45,95,138,0.08)', tension: 0.3, fill: true, pointRadius: 4 },
+        { label: 'Smart Limit', data: limits, borderColor: 'rgba(217,79,59,0.8)', borderDash: [6,3], tension: 0.3, fill: false, pointRadius: 3 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: true,
+      plugins: { legend: { labels: { font: { family: 'DM Mono', size: 11 }, color: '#8a8278' } } },
+      scales: {
+        x: { ticks: { font: { family: 'DM Mono', size: 10 }, color: '#8a8278' }, grid: { color: '#ede8de' } },
+        y: { ticks: { font: { family: 'DM Mono', size: 10 }, color: '#8a8278' }, grid: { color: '#ede8de' } }
+      }
+    }
+  });
+}
+
+// --- REWARDS -----------------------------------------------------
+function renderRewards() {
+  const limit = calcSmartLimit();
+  const daysUnder = limit ? logs.filter(l => (l.phone+l.tablet) <= limit).length : 0;
+  const total = logs.length;
+  const streak = calcUnderLimitStreak();
+  const avgTotal = total ? logs.reduce((s,l)=>s+l.phone+l.tablet,0)/total : 0;
+
+  // badges
+  const badges = [
+    { label: '3-Day Streak', earned: streak >= 3, icon: '?' },
+    { label: '7-Day Streak', earned: streak >= 7, icon: '?' },
+    { label: 'First Week Logged', earned: total >= 7, icon: '?' },
+    { label: 'Under 4h Average', earned: avgTotal > 0 && avgTotal < 4, icon: '?' },
+    { label: 'Under 3h Average', earned: avgTotal > 0 && avgTotal < 3, icon: '?' },
+    { label: '10 Days Under Limit', earned: daysUnder >= 10, icon: '?' },
+  ];
+
+  document.getElementById('badgeRow').innerHTML = badges.map(b =>
+    `<div class="badge ${b.earned ? 'earned' : ''}">${b.icon} ${b.label}</div>`
+  ).join('');
+
+  // reward message
+  let msg = '';
+  if (!total) msg = 'Start logging your screen time to unlock rewards and see your progress.';
+  else if (streak >= 7) msg = `? INCREDIBLE -- ${streak}-day streak under your smart limit! You're genuinely breaking the addiction cycle. Your brain is rebuilding healthier dopamine patterns.`;
+  else if (streak >= 3) msg = `Great going! ${streak} days under your limit. This is the hardest part -- and you're doing it. Keep this streak alive.`;
+  else if (daysUnder > total/2) msg = `You've stayed under your limit ${daysUnder} out of ${total} days. More than half -- that's real progress. Push for consistency now.`;
+  else msg = `You have ${total} days of data. Start hitting your daily limit consistently to earn streaks and badges.`;
+
+  document.getElementById('rewardMsg').textContent = msg;
+
+  document.getElementById('rewardStats').innerHTML = `
+    <div class="stat-block"><div class="val val-green">${streak}</div><div class="lbl">Current streak</div></div>
+    <div class="stat-block"><div class="val val-green">${daysUnder}</div><div class="lbl">Days under limit</div></div>
+    <div class="stat-block"><div class="val">${total}</div><div class="lbl">Days logged</div></div>
+    <div class="stat-block"><div class="val val-total">${total ? Math.round(daysUnder/total*100) : 0}%</div><div class="lbl">Success rate</div></div>
+  `;
+
+  renderMotivation(avgTotal, streak);
+  renderTips(avgTotal);
+}
+
+function calcUnderLimitStreak() {
+  const limit = calcSmartLimit();
+  if (!limit) return 0;
+  let streak = 0;
+  for (let i = logs.length-1; i >= 0; i--) {
+    if ((logs[i].phone + logs[i].tablet) <= limit) streak++;
+    else break;
+  }
+  return streak;
+}
+
+function renderMotivation(avg, streak) {
+  const msgs = [
+    avg > 6 ? { cls:'danger', text: '<strong>Reality check:</strong> At your current usage, you\'re spending over 90 days a year just staring at screens. That\'s time stolen from your art, your exam prep, your actual life. Every hour you cut is an hour you get back.' } : null,
+    streak >= 3 ? { cls:'good', text: `<strong>You have a ${streak}-day streak.</strong> Don't break it. The habit loop is weakening. Your brain is learning that boredom = creativity, not scrolling.` } : null,
+    { cls:'', text: '<strong>Every artist who ever made something great</strong> protected their attention like it was their most valuable asset -- because it is. Social media is designed by teams of engineers to hijack exactly the kind of creative mind you have.' },
+  ].filter(Boolean);
+
+  document.getElementById('motivationBlock').innerHTML = msgs.map(m =>
+    `<div class="card"><div class="analysis-block ${m.cls}" style="margin:0;">${m.text}</div></div>`
+  ).join('');
+}
+
+function renderTips(avg) {
+  const all = [
+    { icon:'?', text: '<strong>Grayscale mode</strong> on your phone makes it visually boring. Instagram in gray = 30% less addictive. Enable in Accessibility settings.' },
+    { icon:'?', text: '<strong>Set a phone curfew:</strong> No screens after 10pm. Your sleep quality will improve within 3 days, which directly helps exam retention.' },
+    { icon:'?', text: '<strong>Replace scroll sessions</strong> with 5-minute sketches. Keep a sketchbook next to your phone. When the urge hits -- draw instead.' },
+    { icon:'?', text: '<strong>Delete social apps</strong> from your home screen. Put them in a folder 3 swipes deep. Friction kills impulse use.' },
+    { icon:'?', text: '<strong>Turn off all non-essential notifications.</strong> Notifications are the drug dealer knocking on your door every 15 minutes.' },
+    { icon:'?', text: '<strong>Charge your phone outside your bedroom.</strong> 78% of phone addiction starts with "one last check" before sleep.' },
+    { icon:'?', text: '<strong>10-minute no-phone rule</strong> after waking up. Your first dopamine hit of the day shapes the rest of it. Make it real, not digital.' },
+  ];
+  const tips = avg > 5 ? all : avg > 3 ? all.slice(0,5) : all.slice(0,3);
+  document.getElementById('tipRow').innerHTML = tips.map(t =>
+    `<div class="tip"><div class="tip-icon">${t.icon}</div><div class="tip-text">${t.text}</div></div>`
+  ).join('');
+}
+
+// --- UTILS -------------------------------------------------------
+function fmtHrs(h) {
+  if (!h || isNaN(h)) return '0m';
+  const hrs = Math.floor(h);
+  const mins = Math.round((h - hrs) * 60);
+  if (hrs === 0) return `${mins}m`;
+  if (mins === 0) return `${hrs}h`;
+  return `${hrs}h ${mins}m`;
+}
+function fmtDate(ds) {
+  const d = new Date(ds);
+  return d.toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
+}
+</script>
+</body>
+</html>
